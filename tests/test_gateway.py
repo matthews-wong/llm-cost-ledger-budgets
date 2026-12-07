@@ -5,6 +5,7 @@ from costledger.gateway import BudgetedGateway
 from costledger.ledger import Ledger
 from costledger.pricing import Price, PriceTable
 from costledger.provider import FakeProvider, Request
+from costledger.rolling import RollingBudgets
 
 PRICES = PriceTable({"small": Price(input_per_mtok=1_000_000, output_per_mtok=2_000_000)})
 
@@ -52,6 +53,19 @@ class BudgetedGatewayTest(unittest.TestCase):
         self.assertEqual(ledger.total_micros("team"), 4 * 30)
         with self.assertRaises(BudgetExceeded):
             gateway.complete("team", request)  # 120 + 210 > 300
+
+
+class RollingWindowGatewayTest(unittest.TestCase):
+    def test_gateway_serves_again_once_spend_ages_out(self):
+        now = [0.0]
+        budgets = RollingBudgets({"team": 100}, window_seconds=60, clock=lambda: now[0])
+        gateway = BudgetedGateway(FakeProvider(reply_tokens=10), PRICES, budgets, Ledger())
+        request = Request("small", "p" * 40, max_tokens=40)  # worst case 10 + 80 = 90
+        gateway.complete("team", request)
+        with self.assertRaises(BudgetExceeded):
+            gateway.complete("team", request)
+        now[0] = 61
+        gateway.complete("team", request)
 
 
 if __name__ == "__main__":
