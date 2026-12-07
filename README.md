@@ -28,6 +28,19 @@ print(ledger.total_micros("team-a"))
 
 Swap `FakeProvider` for any object with `complete(request) -> Response`.
 
+### Rolling windows and export
+
+```python
+from costledger.export import to_csv, to_json
+from costledger.rolling import RollingBudgets
+
+budgets = RollingBudgets({"team-a": 50_000}, window_seconds=3600)  # per hour
+print(to_csv(ledger, "team-a"))
+```
+
+`RollingBudgets` is a drop-in for `Budgets`. `to_csv` and `to_json` write the
+ledger, optionally for one key.
+
 ## Design notes
 
 - **Integer micro-USD.** Prices are micro-USD per million tokens and costs
@@ -38,6 +51,8 @@ Swap `FakeProvider` for any object with `complete(request) -> Response`.
 - **Estimates are conservative only for output.** The prompt estimate is
   `ceil(chars / 4)`, which can undercount for some tokenizers; a real adapter
   should supply an exact count.
+- **Rolling windows age out per call**, not at a fixed boundary, so a burst
+  right before a reset cannot be followed by another one.
 - **Unknown models and keys are refused**, not priced at zero.
 
 ## Validate
